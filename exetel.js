@@ -59,22 +59,36 @@ function exetel_parseXML(text) {
 	for(var i = 0; qResults; qResults = planDetails.iterateNext(), qUsageResults = usageDetails.iterateNext(), i += 2){ 
 		//exetel has a plan name and then peak + offpeak for each name
 		var mainName = qResults.getElementsByTagName("PlanName")[0].childNodes[0].nodeValue;
-		//peak
-		results[i] = new Object();
-		results[i]['name'] = mainName + '- peak';
-		results[i]['limit'] = parseInt(qResults.getElementsByTagName("PeakTimeDownloadInMB")[0].childNodes[0].nodeValue);
-		results[i]['usagemb'] = parseInt(qUsageResults.getElementsByTagName("PeakDownload")[0].childNodes[0].nodeValue);
-		results[i]['daysleft'] = daysLeft;
-		results[i]['custom'] = false;
+		//some plans (eg OCV200) have no offpeak allocation, so check whether
+		//the xml defines an offpeak limit. If it doesn't, all usage is counted
+		//against the single flat limit day and night
+		var offpeakLimit = '';
+		var offpeakLimitNodes = qResults.getElementsByTagName("OffpeakTimeDownloadInMB");
+		if(offpeakLimitNodes[0] && offpeakLimitNodes[0].childNodes[0]) {
+			offpeakLimit = offpeakLimitNodes[0].childNodes[0].nodeValue;
+		}
+		if(offpeakLimit == '') {
+			//no offpeak allocation: a single flat limit is used day and night
+			results[i] = new Object();
+			results[i]['name'] = mainName;
+			results[i]['limit'] = parseInt(qResults.getElementsByTagName("PeakTimeDownloadInMB")[0].childNodes[0].nodeValue);
+			results[i]['usagemb'] = parseInt(qUsageResults.getElementsByTagName("PeakDownload")[0].childNodes[0].nodeValue)
+				+ parseInt(qUsageResults.getElementsByTagName("OffpeakDownload")[0].childNodes[0].nodeValue);
+			results[i]['daysleft'] = daysLeft;
+			results[i]['custom'] = false;
+		} else {
+			//peak
+			results[i] = new Object();
+			results[i]['name'] = mainName + '- peak';
+			results[i]['limit'] = parseInt(qResults.getElementsByTagName("PeakTimeDownloadInMB")[0].childNodes[0].nodeValue);
+			results[i]['usagemb'] = parseInt(qUsageResults.getElementsByTagName("PeakDownload")[0].childNodes[0].nodeValue);
+			results[i]['daysleft'] = daysLeft;
+			results[i]['custom'] = false;
 
-		//offpeak
-		//some plans don't have off peak plans, so we check if they do or don't based whether the xml defines an offpeak limit
-	 	var offpeakNodeLimit = qResults.getElementsByTagName("OffpeakTimeDownloadInMB")[0].childNodes[0];
-		if(typeof(offpeakNodeLimit) != 'undefined') {
+			//offpeak
 			results[i + 1] = new Object();
-			results[i + 1]['limit'] = parseInt(offpeakNodeLimit.nodeValue);
 			results[i + 1]['name'] = mainName + '- offpeak';
-			results[i + 1]['limit'] = parseInt(qResults.getElementsByTagName("OffpeakTimeDownloadInMB")[0].childNodes[0].nodeValue);
+			results[i + 1]['limit'] = parseInt(offpeakLimit);
 			results[i + 1]['usagemb'] = parseInt(qUsageResults.getElementsByTagName("OffpeakDownload")[0].childNodes[0].nodeValue);
 			results[i + 1]['daysleft'] = daysLeft;
 			results[i + 1]['custom'] = false;
